@@ -23,6 +23,7 @@ use core_privacy\local\request\writer;
 use core_privacy\tests\provider_testcase;
 use mod_selfcompare\local\manager;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(provider::class)]
 /**
  * Privacy provider tests.
  *
@@ -32,7 +33,6 @@ use mod_selfcompare\local\manager;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \mod_selfcompare\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(provider::class)]
 final class provider_test extends provider_testcase {
     /** @var \stdClass */
     protected $instance;

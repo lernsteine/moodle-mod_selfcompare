@@ -18,6 +18,11 @@ namespace mod_selfcompare;
 
 use mod_selfcompare\local\manager;
 
+#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_update_grades')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_grade_item_update')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_delete_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_reset_userdata')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_add_instance')]
 /**
  * Tests for lib.php: gradebook, deletion, course reset, backup and restore.
  *
@@ -31,11 +36,6 @@ use mod_selfcompare\local\manager;
  * @covers     ::selfcompare_reset_userdata
  * @covers     ::selfcompare_add_instance
  */
-#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_update_grades')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_grade_item_update')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_delete_instance')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_reset_userdata')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('selfcompare_add_instance')]
 final class lib_test extends \advanced_testcase {
     /**
      * Load required libraries.

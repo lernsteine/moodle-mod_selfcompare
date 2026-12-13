@@ -18,6 +18,7 @@ namespace mod_selfcompare;
 
 use mod_selfcompare\local\manager;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(manager::class)]
 /**
  * Tests for the manager class.
  *
@@ -27,7 +28,6 @@ use mod_selfcompare\local\manager;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \mod_selfcompare\local\manager
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(manager::class)]
 final class manager_test extends \advanced_testcase {
     /**
      * Parsing of the levels textarea.
