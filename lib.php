@@ -51,12 +51,13 @@ function selfcompare_supports($feature) {
  * Collect criteria arrays from form data.
  *
  * @param stdClass $data
- * @return array [names, levelstexts]
+ * @return array [names, levelstexts, ids]
  */
 function selfcompare_criteria_from_form(stdClass $data): array {
     $names = isset($data->criterionname) ? (array)$data->criterionname : [];
     $levels = isset($data->criterionlevels) ? (array)$data->criterionlevels : [];
-    return [$names, $levels];
+    $ids = isset($data->criterionid) ? (array)$data->criterionid : [];
+    return [$names, $levels, $ids];
 }
 
 /**
@@ -74,6 +75,7 @@ function selfcompare_add_instance(stdClass $data, $mform = null) {
     $data->showpoints = empty($data->showpoints) ? 0 : 1;
     $data->id = $DB->insert_record('selfcompare', $data);
 
+    // A new instance has no criteria yet, so ids from the form are ignored.
     [$names, $levels] = selfcompare_criteria_from_form($data);
     manager::save_criteria($data->id, $names, $levels);
 
@@ -98,8 +100,8 @@ function selfcompare_update_instance(stdClass $data, $mform = null) {
     $data->showpoints = empty($data->showpoints) ? 0 : 1;
     $DB->update_record('selfcompare', $data);
 
-    [$names, $levels] = selfcompare_criteria_from_form($data);
-    manager::save_criteria($data->id, $names, $levels);
+    [$names, $levels, $ids] = selfcompare_criteria_from_form($data);
+    manager::save_criteria($data->id, $names, $levels, $ids);
 
     $instance = $DB->get_record('selfcompare', ['id' => $data->id]);
     $instance->cmidnumber = $data->cmidnumber ?? '';
@@ -182,10 +184,25 @@ function selfcompare_grade_item_delete($instance) {
  * @return array userid => grade object
  */
 function selfcompare_get_user_grades($instance, $userid = 0) {
+    global $DB;
     $criteria = manager::get_criteria($instance->id);
     $self = manager::get_all_ratings($instance->id, manager::ROLE_SELF);
     $teacher = manager::get_all_ratings($instance->id, manager::ROLE_TEACHER);
-    $userids = $userid ? [$userid] : array_unique(array_merge(array_keys($self), array_keys($teacher)));
+    if ($userid) {
+        $userids = [$userid];
+    } else {
+        // Participants who still have a grade but no ratings any more get a null grade, so the old grade is cleared.
+        $graded = $DB->get_fieldset_sql(
+            "SELECT gg.userid
+               FROM {grade_grades} gg
+               JOIN {grade_items} gi ON gi.id = gg.itemid
+              WHERE gi.itemtype = 'mod' AND gi.itemmodule = 'selfcompare'
+                    AND gi.iteminstance = :instanceid AND gi.itemnumber = 0
+                    AND gg.rawgrade IS NOT NULL",
+            ['instanceid' => $instance->id]
+        );
+        $userids = array_unique(array_merge(array_keys($self), array_keys($teacher), array_map('intval', $graded)));
+    }
 
     $grades = [];
     foreach ($userids as $uid) {

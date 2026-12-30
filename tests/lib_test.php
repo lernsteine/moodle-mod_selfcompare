@@ -90,6 +90,27 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * Removing the last rating of a participant clears their grade.
+     */
+    public function test_grade_cleared_when_ratings_removed(): void {
+        $this->resetAfterTest();
+        [$course, $instance, $student, $teacher] = $this->setup_rated(manager::GRADE_TEACHER);
+        $grades = grade_get_grades($course->id, 'mod', 'selfcompare', $instance->id, $student->id);
+        $this->assertEquals(1, $grades->items[0]->grades[$student->id]->grade);
+
+        $values = [];
+        foreach (manager::get_criteria($instance->id) as $criterion) {
+            $values[$criterion->id] = 0;
+        }
+        manager::save_ratings($instance->id, $student->id, manager::ROLE_TEACHER, $values, $teacher->id);
+        manager::save_ratings($instance->id, $student->id, manager::ROLE_SELF, $values, $student->id);
+        selfcompare_update_grades($instance);
+
+        $grades = grade_get_grades($course->id, 'mod', 'selfcompare', $instance->id, $student->id);
+        $this->assertNull($grades->items[0]->grades[$student->id]->grade);
+    }
+
+    /**
      * Deleting an instance removes all its data.
      */
     public function test_delete_instance(): void {

@@ -84,20 +84,23 @@ class manager {
     }
 
     /**
-     * Save criteria and levels. Existing records are updated by position so ratings survive edits.
+     * Save criteria and levels.
+     *
+     * Criteria are matched by their id from the form, so ratings stay with their category when
+     * other categories are added, removed or reordered. Criteria of the instance that are not in
+     * the form any more are deleted with their ratings. Levels are matched by their label first,
+     * then by position for renamed levels; levels that are left over are deleted with their ratings.
      *
      * @param int $selfcompareid
      * @param array $names Criterion names (empty names are skipped).
      * @param array $levelstexts Levels textarea content per criterion, same keys as $names.
+     * @param array $ids Criterion ids per row, same keys as $names; 0 or missing for a new criterion.
      */
-    public static function save_criteria(int $selfcompareid, array $names, array $levelstexts): void {
+    public static function save_criteria(int $selfcompareid, array $names, array $levelstexts, array $ids = []): void {
         global $DB;
 
-        $existing = array_values($DB->get_records(
-            'selfcompare_criteria',
-            ['selfcompareid' => $selfcompareid],
-            'sortorder ASC, id ASC'
-        ));
+        $existing = $DB->get_records('selfcompare_criteria', ['selfcompareid' => $selfcompareid], 'sortorder ASC, id ASC');
+        $kept = [];
 
         $position = 0;
         foreach ($names as $key => $name) {
@@ -107,8 +110,9 @@ class manager {
             }
             $levels = self::parse_levels($levelstexts[$key] ?? '') ?? [];
 
-            if (isset($existing[$position])) {
-                $criterion = $existing[$position];
+            $id = (int)($ids[$key] ?? 0);
+            if ($id && isset($existing[$id]) && !isset($kept[$id])) {
+                $criterion = $existing[$id];
                 $criterion->name = $name;
                 $criterion->sortorder = $position;
                 $DB->update_record('selfcompare_criteria', $criterion);
@@ -116,37 +120,74 @@ class manager {
                 $criterion = (object)['selfcompareid' => $selfcompareid, 'sortorder' => $position, 'name' => $name];
                 $criterion->id = $DB->insert_record('selfcompare_criteria', $criterion);
             }
+            $kept[$criterion->id] = true;
 
-            $oldlevels = array_values($DB->get_records(
-                'selfcompare_levels',
-                ['criterionid' => $criterion->id],
-                'sortorder ASC, id ASC'
-            ));
-            foreach ($levels as $i => $level) {
-                if (isset($oldlevels[$i])) {
-                    $record = $oldlevels[$i];
-                    $record->label = $level['label'];
-                    $record->points = $level['points'];
-                    $record->sortorder = $i;
-                    $DB->update_record('selfcompare_levels', $record);
-                } else {
-                    $DB->insert_record('selfcompare_levels', (object)[
-                        'criterionid' => $criterion->id,
-                        'sortorder' => $i,
-                        'label' => $level['label'],
-                        'points' => $level['points'],
-                    ]);
-                }
-            }
-            for ($i = count($levels); $i < count($oldlevels); $i++) {
-                $DB->delete_records('selfcompare_ratings', ['levelid' => $oldlevels[$i]->id]);
-                $DB->delete_records('selfcompare_levels', ['id' => $oldlevels[$i]->id]);
-            }
+            self::save_levels((int)$criterion->id, $levels);
             $position++;
         }
 
-        for ($i = $position; $i < count($existing); $i++) {
-            self::delete_criterion($existing[$i]->id);
+        foreach ($existing as $criterion) {
+            if (!isset($kept[$criterion->id])) {
+                self::delete_criterion((int)$criterion->id);
+            }
+        }
+    }
+
+    /**
+     * Save the levels of one criterion.
+     *
+     * A level keeps its id (and so its ratings) when a new line has the same label. Lines with a
+     * new label take over the remaining old levels in order, which keeps ratings when a level is
+     * only renamed. Old levels that are left over are deleted with their ratings.
+     *
+     * @param int $criterionid
+     * @param array $levels Parsed levels, see parse_levels().
+     */
+    protected static function save_levels(int $criterionid, array $levels): void {
+        global $DB;
+
+        $old = $DB->get_records('selfcompare_levels', ['criterionid' => $criterionid], 'sortorder ASC, id ASC');
+        $assigned = [];
+
+        // First pass: same label.
+        foreach ($levels as $i => $level) {
+            foreach ($old as $record) {
+                if (!isset($assigned[$record->id]) && $record->label === $level['label']) {
+                    $assigned[$record->id] = $i;
+                    $levels[$i]['id'] = (int)$record->id;
+                    break;
+                }
+            }
+        }
+        // Second pass: remaining old levels in order, for renamed levels.
+        $free = array_values(array_filter($old, fn($record) => !isset($assigned[$record->id])));
+        foreach ($levels as $i => $level) {
+            if (!isset($level['id']) && $free) {
+                $record = array_shift($free);
+                $assigned[$record->id] = $i;
+                $levels[$i]['id'] = (int)$record->id;
+            }
+        }
+
+        foreach ($levels as $i => $level) {
+            if (isset($level['id'])) {
+                $record = $old[$level['id']];
+                $record->label = $level['label'];
+                $record->points = $level['points'];
+                $record->sortorder = $i;
+                $DB->update_record('selfcompare_levels', $record);
+            } else {
+                $DB->insert_record('selfcompare_levels', (object)[
+                    'criterionid' => $criterionid,
+                    'sortorder' => $i,
+                    'label' => $level['label'],
+                    'points' => $level['points'],
+                ]);
+            }
+        }
+        foreach ($free as $record) {
+            $DB->delete_records('selfcompare_ratings', ['levelid' => $record->id]);
+            $DB->delete_records('selfcompare_levels', ['id' => $record->id]);
         }
     }
 

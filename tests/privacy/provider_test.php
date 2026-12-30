@@ -87,6 +87,18 @@ final class provider_test extends provider_testcase {
     }
 
     /**
+     * Export for the teacher contains the assessments they entered for others.
+     */
+    public function test_export_ratings_given(): void {
+        $this->export_context_data_for_user($this->teacher->id, $this->context, 'mod_selfcompare');
+        $writer = writer::with_context($this->context);
+        $this->assertEmpty($writer->get_data([get_string('privacy:ratings', 'mod_selfcompare')]));
+        $data = $writer->get_data([get_string('privacy:ratingsgiven', 'mod_selfcompare')]);
+        $this->assertCount(3, $data->ratings);
+        $this->assertEquals($this->student->id, $data->ratings[0]['participant']);
+    }
+
+    /**
      * Deleting a student removes ratings about them; deleting a teacher anonymises their ratings.
      */
     public function test_delete(): void {

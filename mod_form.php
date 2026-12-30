@@ -75,6 +75,7 @@ class mod_selfcompare_mod_form extends moodleform_mod {
         }
 
         $repeat = [];
+        $repeat[] = $mform->createElement('hidden', 'criterionid', 0);
         $repeat[] = $mform->createElement('text', 'criterionname', get_string('criterionname', 'selfcompare'), ['size' => 50]);
         $repeat[] = $mform->createElement(
             'textarea',
@@ -83,6 +84,7 @@ class mod_selfcompare_mod_form extends moodleform_mod {
             ['rows' => 5, 'cols' => 60]
         );
         $options = [
+            'criterionid' => ['type' => PARAM_INT],
             'criterionname' => ['type' => PARAM_TEXT],
             'criterionlevels' => ['type' => PARAM_RAW, 'helpbutton' => ['criterionlevels', 'selfcompare']],
         ];
@@ -131,6 +133,7 @@ class mod_selfcompare_mod_form extends moodleform_mod {
         parent::data_preprocessing($defaultvalues);
         $i = 0;
         foreach ($this->get_existing_criteria() as $criterion) {
+            $defaultvalues['criterionid[' . $i . ']'] = $criterion->id;
             $defaultvalues['criterionname[' . $i . ']'] = $criterion->name;
             $defaultvalues['criterionlevels[' . $i . ']'] = manager::format_levels($criterion->levels);
             $i++;

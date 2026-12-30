@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 (2026-12-30)
+Changes after the Moodle plugins directory review:
+- LICENSE file with the GNU GPL v3 in the plugin root.
+- Separate groups: on the page for teacher assessments, a user without "Access all groups" sees only members of their own groups; a user without a group sees no participants.
+- Privacy export also contains the assessments a user entered for other participants.
+- Editing the settings keeps assessments with their category: categories are matched by id, levels by label, so removing or moving one no longer moves ratings to another item.
+- Participants whose last rating was removed get their grade cleared in the gradebook.
+
 ## 1.0.2 (2026-12-12)
 - First public release in the Moodle plugins directory.
 - PHPUnit and Behat tests, GitHub Actions workflow for Moodle 4.5 to 5.3.

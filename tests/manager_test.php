@@ -104,7 +104,8 @@ final class manager_test extends \advanced_testcase {
         manager::save_criteria(
             $instance->id,
             ['Participation new', 'Reliability', ''],
-            ["0 | a\n1 | b\n2 | c\n3 | d", "0 | x\n3 | y", '']
+            ["0 | a\n1 | b\n2 | c\n3 | d", "0 | x\n3 | y", ''],
+            [$criteria[0]->id, $criteria[1]->id, $criteria[2]->id]
         );
         $after = array_values(manager::get_criteria($instance->id));
         $this->assertCount(2, $after);
@@ -116,5 +117,59 @@ final class manager_test extends \advanced_testcase {
             array_map('strval', manager::get_ratings($instance->id, $user->id, manager::ROLE_SELF))
         );
         $this->assertFalse($DB->record_exists('selfcompare_criteria', ['id' => $criteria[2]->id]));
+    }
+
+    /**
+     * Removing a category or a level in the middle keeps the ratings of the others.
+     */
+    public function test_edit_criteria_keeps_ratings_by_id(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $instance = $this->getDataGenerator()->create_module('selfcompare', ['course' => $course->id]);
+        $criteria = array_values(manager::get_criteria($instance->id));
+        $levels0 = array_values($criteria[0]->levels);
+        $levels2 = array_values($criteria[2]->levels);
+
+        // Rate the first category with "When asked" and the third with "Good".
+        manager::save_ratings(
+            $instance->id,
+            $user->id,
+            manager::ROLE_SELF,
+            [$criteria[0]->id => $levels0[1]->id, $criteria[2]->id => $levels2[1]->id],
+            $user->id
+        );
+
+        // Remove the second category, move the third one up, and remove the level "Rarely" from the first one.
+        manager::save_criteria(
+            $instance->id,
+            ['Participation', '', 'Teamwork'],
+            ["1 | When asked\n2 | Regularly\n3 | Actively", '', "1 | Weak\n2 | Good"],
+            [$criteria[0]->id, $criteria[1]->id, $criteria[2]->id]
+        );
+
+        $after = array_values(manager::get_criteria($instance->id));
+        $this->assertCount(2, $after);
+        $this->assertEquals($criteria[0]->id, $after[0]->id);
+        $this->assertEquals($criteria[2]->id, $after[1]->id);
+        $this->assertCount(3, $after[0]->levels);
+        $this->assertArrayNotHasKey($levels0[0]->id, $after[0]->levels);
+
+        $ratings = manager::get_ratings($instance->id, $user->id, manager::ROLE_SELF);
+        $this->assertEquals($levels0[1]->id, $ratings[$criteria[0]->id]);
+        $this->assertEquals($levels2[1]->id, $ratings[$criteria[2]->id]);
+        $this->assertSame('When asked', $after[0]->levels[$ratings[$criteria[0]->id]]->label);
+
+        // An id of another instance is not taken over; the row becomes a new category.
+        $other = $this->getDataGenerator()->create_module('selfcompare', ['course' => $course->id]);
+        $foreign = array_key_first(manager::get_criteria($other->id));
+        manager::save_criteria(
+            $instance->id,
+            ['Participation', 'New'],
+            ["0 | a\n1 | b", "0 | a\n1 | b"],
+            [$criteria[0]->id, $foreign]
+        );
+        $this->assertCount(3, manager::get_criteria($other->id));
+        $this->assertArrayNotHasKey($foreign, manager::get_criteria($instance->id));
     }
 }

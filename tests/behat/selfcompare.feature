@@ -44,3 +44,37 @@ Feature: Compare self-assessment with teacher assessment
     When I press "Submit self-assessment"
     Then I should see "The teacher has not entered a complete assessment for you yet."
     And I should see "Not yet assessed" in the "Participation" "table_row"
+
+  Scenario: In separate groups mode a teacher only assesses participants of their own group
+    Given the following "users" exist:
+      | username | firstname | lastname   |
+      | teacher2 | Greta     | Groupcoach |
+      | teacher3 | Nora      | Nogroup    |
+      | student2 | Bea       | Other      |
+    And the following "course enrolments" exist:
+      | user     | course | role    |
+      | teacher2 | C1     | teacher |
+      | teacher3 | C1     | teacher |
+      | student2 | C1     | student |
+    And the following "groups" exist:
+      | name    | course | idnumber |
+      | Group A | C1     | GA       |
+      | Group B | C1     | GB       |
+    And the following "group members" exist:
+      | user     | group |
+      | student1 | GA    |
+      | teacher2 | GA    |
+      | student2 | GB    |
+    And the following "activities" exist:
+      | activity    | name     | course | groupmode | criterionname | criterionlevels        |
+      | selfcompare | Feedback | C1     | 1         | Participation | 0 \| Rarely / 2 \| Often |
+    When I am on the "Feedback" "selfcompare activity" page logged in as "teacher2"
+    And I press "Enter teacher assessments"
+    Then I should see "Sam Student"
+    And I should not see "Bea Other"
+    And I log out
+    And I am on the "Feedback" "selfcompare activity" page logged in as "teacher3"
+    And I press "Enter teacher assessments"
+    And I should see "You are not a member of any group in this activity"
+    And I should not see "Sam Student"
+    And I should not see "Bea Other"

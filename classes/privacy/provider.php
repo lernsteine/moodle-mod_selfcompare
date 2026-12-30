@@ -23,6 +23,7 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use mod_selfcompare\local\manager;
 
 /**
  * Privacy provider for mod_selfcompare.
@@ -145,6 +146,35 @@ class provider implements
                 writer::with_context($context)->export_data(
                     [get_string('privacy:ratings', 'selfcompare')],
                     (object)['ratings' => $data]
+                );
+            }
+
+            // Assessments the user entered for other participants.
+            $sql = "SELECT r.id, r.userid, r.timemodified, c.name AS criterion, l.label, l.points
+                      FROM {selfcompare_ratings} r
+                      JOIN {selfcompare_criteria} c ON c.id = r.criterionid
+                      JOIN {selfcompare_levels} l ON l.id = r.levelid
+                     WHERE r.selfcompareid = :instanceid AND r.raterid = :raterid AND r.raterrole = :role
+                  ORDER BY r.userid, c.sortorder";
+            $records = $DB->get_records_sql($sql, [
+                'instanceid' => $instanceid,
+                'raterid' => $userid,
+                'role' => manager::ROLE_TEACHER,
+            ]);
+            $given = [];
+            foreach ($records as $record) {
+                $given[] = [
+                    'participant' => transform::user($record->userid),
+                    'criterion' => $record->criterion,
+                    'level' => $record->label,
+                    'points' => $record->points,
+                    'timemodified' => transform::datetime($record->timemodified),
+                ];
+            }
+            if ($given) {
+                writer::with_context($context)->export_data(
+                    [get_string('privacy:ratingsgiven', 'selfcompare')],
+                    (object)['ratings' => $given]
                 );
             }
         }

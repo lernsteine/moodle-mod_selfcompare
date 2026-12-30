@@ -45,16 +45,24 @@ $PAGE->activityheader->disable();
 
 $criteria = manager::get_criteria($instance->id);
 $currentgroup = groups_get_activity_group($cm, true);
-$participants = get_enrolled_users(
-    $context,
-    'mod/selfcompare:submit',
-    $currentgroup ?: 0,
-    'u.*',
-    'u.lastname ASC, u.firstname ASC',
-    0,
-    0,
-    true
-);
+$groupmode = groups_get_activity_groupmode($cm);
+// In separate groups mode, a user without access to all groups only sees the members of a group they belong to.
+$nogroupaccess = $groupmode == SEPARATEGROUPS && !$currentgroup
+    && !has_capability('moodle/site:accessallgroups', $context);
+if ($nogroupaccess) {
+    $participants = [];
+} else {
+    $participants = get_enrolled_users(
+        $context,
+        'mod/selfcompare:submit',
+        $currentgroup ?: 0,
+        'u.*',
+        'u.lastname ASC, u.firstname ASC',
+        0,
+        0,
+        true
+    );
+}
 
 // Save.
 if (data_submitted() && confirm_sesskey()) {
@@ -93,6 +101,11 @@ groups_print_activity_menu($cm, $url);
 
 if (!$criteria) {
     echo $OUTPUT->notification(get_string('nocriteria', 'selfcompare'), 'info');
+    echo $OUTPUT->footer();
+    exit;
+}
+if ($nogroupaccess) {
+    echo $OUTPUT->notification(get_string('notingroup', 'selfcompare'), 'info');
     echo $OUTPUT->footer();
     exit;
 }
